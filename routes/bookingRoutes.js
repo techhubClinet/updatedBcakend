@@ -1,14 +1,31 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const Booking = require('../models/Booking');
+
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://ali:ali@cluster0.o8bu9nt.mongodb.net/spiritual-dealer?retryWrites=true&w=majority';
+
+// Ensure MongoDB is connected (handles serverless cold start / delayed connect)
+async function ensureConnection() {
+  if (mongoose.connection.readyState === 1) return true;
+  try {
+    await mongoose.connect(MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+    });
+    return mongoose.connection.readyState === 1;
+  } catch (err) {
+    console.error('ensureConnection error:', err.message);
+    return false;
+  }
+}
 
 // POST /api/bookings - Create a new booking
 router.post('/', async (req, res) => {
   try {
-    // Check MongoDB connection
-    const mongoose = require('mongoose');
-    if (mongoose.connection.readyState !== 1) {
-      console.error('MongoDB not connected. Connection state:', mongoose.connection.readyState);
+    const connected = await ensureConnection();
+    if (!connected) {
+      console.error('MongoDB not connected. readyState:', mongoose.connection.readyState);
       return res.status(503).json({
         success: false,
         message: 'Database connection unavailable. Please try again later.'
@@ -64,6 +81,13 @@ router.post('/', async (req, res) => {
 // GET /api/bookings - Get all bookings (newest first)
 router.get('/', async (req, res) => {
   try {
+    const connected = await ensureConnection();
+    if (!connected) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection unavailable. Please try again later.',
+      });
+    }
     const bookings = await Booking.find().sort({ createdAt: -1 });
     res.json({
       success: true,
@@ -81,6 +105,13 @@ router.get('/', async (req, res) => {
 // DELETE /api/bookings/:id - Delete a booking by id
 router.delete('/:id', async (req, res) => {
   try {
+    const connected = await ensureConnection();
+    if (!connected) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection unavailable. Please try again later.',
+      });
+    }
     const { id } = req.params;
     const deleted = await Booking.findByIdAndDelete(id);
 

@@ -8,8 +8,8 @@ const bookingRoutes = require('./routes/bookingRoutes');
 const app = express();
 const PORT = process.env.PORT || 5001;
 
-// Hardcoded MongoDB connection string (MongoDB Atlas - Cloud Database)
-const MONGODB_URI = 'mongodb+srv://ali:ali@cluster0.o8bu9nt.mongodb.net/spiritual-dealer?retryWrites=true&w=majority';
+// MongoDB URI: use env var on Vercel, fallback for local
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://ali:ali@cluster0.o8bu9nt.mongodb.net/spiritual-dealer?retryWrites=true&w=majority';
 
 // CORS configuration
 const corsOptions = {
@@ -50,21 +50,21 @@ app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Database connection
-mongoose.connect(MONGODB_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
-.then(() => {
-  console.log('✅ Connected to MongoDB');
-  console.log('📊 Database:', mongoose.connection.name);
-})
-.catch((error) => {
-  console.error('❌ MongoDB connection error:', error);
-  console.error('❌ MongoDB URI:', MONGODB_URI ? 'Set (hidden)' : 'NOT SET');
-  console.log('⚠️  Server will continue without database connection');
-  console.log('⚠️  Please set MONGODB_URI environment variable in Vercel');
-});
+// Database connection options (work well with serverless / Vercel)
+const mongooseOptions = {
+  serverSelectionTimeoutMS: 10000,
+  connectTimeoutMS: 10000,
+};
+
+mongoose.connect(MONGODB_URI, mongooseOptions)
+  .then(() => {
+    console.log('✅ Connected to MongoDB');
+    console.log('📊 Database:', mongoose.connection.name);
+  })
+  .catch((error) => {
+    console.error('❌ MongoDB connection error:', error.message);
+    console.log('⚠️  Server will retry connection when handling requests.');
+  });
 
 // Routes
 app.use('/api/bookings', bookingRoutes);
